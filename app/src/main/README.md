@@ -1,24 +1,37 @@
 # Castle Jobs
 
-Castle Jobs is an offline job-application tracker with retry attempts. Everything is stored on this device and stays available after the app is closed. No account, sign-in or internet connection is needed.
+Castle Jobs keeps a list of the jobs you care about and every attempt you make at them.
+Everything is stored on your phone only. There are no accounts and no internet needed.
 
 ## Install and run
 
-1. Open the project folder in Android Studio.
-2. Wait for Gradle sync to finish (the project already has its Gradle and SDK setup).
-3. Pick the `app` run configuration and press Run on an emulator or a connected Android phone (Android 8.0 or newer).
-4. The app opens on the job list. No permissions are requested because none are needed.
+1. Open the project folder in Android Studio (it uses the Gradle setup already in the project).
+2. Let Gradle finish syncing, then pick the `app` run configuration.
+3. Choose a phone or emulator running Android 8.0 (API 26) or newer and press Run.
 
-To install a built APK by hand: `adb install app/build/outputs/apk/debug/app-debug.apk`.
+To build an APK from a terminal instead, run `./gradlew assembleDebug` and install
+`app/build/outputs/apk/debug/app-debug.apk` on your phone.
 
-## Use
+## Using the app
 
-1. Tap the **+** button (or **Add your first job** on an empty list) to save a company, job title, optional location, link, date and notes.
-2. The date is written as year-month-day, for example `2025-04-30`; **Use today's date** fills it in for you. A link may be typed as `example.com/job` and is tidied to `https://example.com/job`.
-3. Tap a saved job to open it. From there you can change its status, edit its details, open the job link, or delete it (with a confirmation).
-4. Tap **Try this job again** to create a separate new attempt. Write what you will improve; the earlier attempt stays in your list and the new one starts as Applied with today's date.
-5. On the list, search by company, job title, location or notes, and filter by status. **Clear search and filters** brings everything back.
+- **Your list** opens first. It shows every saved job with its company, title, location,
+  status and attempt number.
+- **Add a job** with the round + button. Company, job title and date are required; the date
+  is written as year-month-day and there is a button that fills in today's date.
+- **Search** by company, title, location or notes, and tap a status chip at the top to filter
+  the list. The reset button on a filtered view clears both.
+- **Tap a job** to see all its details. On that screen you can change the status instantly,
+  open the job advert in your browser, edit the job, or delete it (you are asked first).
+- **Try this job again** starts a new attempt: the earlier record is kept, a new copy is added
+  with today's date, the next attempt number and a note about what you will do differently.
+- Everything is saved the moment you change it, so closing the app does not lose anything.
+- If a screen is empty, loading or something goes wrong, it tells you in plain words and
+  gives you a button to carry on.
 
-## Notes
+## Code layout
 
-The app follows the phone's light or dark setting. Data lives in a private file inside the app, so uninstalling the app removes saved jobs.
+- `data/JobsRepository.kt` – the saved job record and the file storage.
+- `viewmodel/JobsViewModel.kt` – the app state and every action.
+- `ui/` – one file per screen (`HomeScreen`, `EditorScreen`, `DetailScreen`, `RetryScreen`)
+  plus `ui/theme/Theme.kt` for colours.
+- `MainActivity.kt` – the entry point that wires the screens together.

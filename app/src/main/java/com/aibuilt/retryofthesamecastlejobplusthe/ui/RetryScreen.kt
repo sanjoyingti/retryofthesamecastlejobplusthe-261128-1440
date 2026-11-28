@@ -12,7 +12,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -21,10 +23,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aibuilt.retryofthesamecastlejobplusthe.viewmodel.JobsViewModel
+import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,14 +48,16 @@ fun RetryScreen(
     onCreated: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val original = state.jobs.firstOrNull { it.id == jobId }
+    val job = state.jobs.firstOrNull { it.id == jobId }
+
     var focus by rememberSaveable { mutableStateOf("") }
-    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    var dateText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    var validation by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Try this job again") },
+                title = { Text("Try again") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Go back")
@@ -60,7 +67,7 @@ fun RetryScreen(
         }
     ) { padding ->
         when {
-            original == null && state.isLoading -> Column(
+            state.isLoading && job == null -> Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
@@ -72,7 +79,7 @@ fun RetryScreen(
                 Text("Opening this job…")
             }
 
-            original == null -> Column(
+            job == null -> Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
@@ -93,48 +100,85 @@ fun RetryScreen(
                     .padding(padding)
                     .imePadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = original.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(original.company, style = MaterialTheme.typography.titleLarge)
-                Text(
-                    text = "This creates attempt ${original.attempt + 1}. The current attempt stays in your list.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            text = job.company,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = job.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Attempt ${job.attempt} is saved. This starts attempt ${job.attempt + 1}.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
 
                 OutlinedTextField(
                     value = focus,
-                    onValueChange = { focus = it; error = null },
+                    onValueChange = { focus = it; validation = null },
+                    label = { Text("What will you do differently?") },
+                    supportingText = { Text("A short note, for example: ask a former colleague for a referral.") },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("What will you improve? *") },
-                    supportingText = { Text("For example: tailor my resume, or follow up sooner.") },
-                    minLines = 4
+                    minLines = 3
                 )
 
-                error?.let { message ->
+                OutlinedTextField(
+                    value = dateText,
+                    onValueChange = { dateText = it; validation = null },
+                    label = { Text("Date *") },
+                    supportingText = { Text("Year-month-day, for example ${LocalDate.now()}") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                TextButton(onClick = {
+                    dateText = LocalDate.now().toString()
+                    validation = null
+                }) {
+                    Text("Use today's date")
+                }
+
+                validation?.let { message ->
                     Text(message, color = MaterialTheme.colorScheme.error)
                 }
 
                 Button(
                     onClick = {
-                        if (focus.trim().isBlank()) {
-                            error = "Add one thing you will do differently."
-                        } else if (viewModel.createRetry(original, focus)) {
-                            error = null
+                        val cleanDate = dateText.trim()
+                        val validDate = runCatching { LocalDate.parse(cleanDate) }.isSuccess
+                        if (!validDate) {
+                            validation = "Enter the date as year-month-day, for example ${LocalDate.now()}."
+                        } else if (viewModel.createRetry(job.id, focus, cleanDate)) {
+                            validation = null
                             onCreated()
                         } else {
-                            error = "The new attempt could not be saved. Please try again."
+                            validation = "The new attempt could not be saved. Please try again."
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Save new attempt")
+                    Icon(Icons.Default.Replay, contentDescription = null)
+                    Spacer(Modifier.height(0.dp))
+                    Text("  Start new attempt")
                 }
+
+                Text(
+                    text = "Your earlier attempt stays in the list so you can compare them.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
                 Spacer(Modifier.height(24.dp))
             }

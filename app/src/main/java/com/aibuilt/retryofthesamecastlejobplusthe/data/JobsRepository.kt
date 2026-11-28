@@ -1,77 +1,66 @@
 package com.aibuilt.retryofthesamecastlejobplusthe.data
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import java.io.File
 
+@Serializable
 data class JobRecord(
-    val id: String,
-    val company: String,
-    val title: String,
-    val location: String,
-    val link: String,
-    val status: String,
-    val date: String,
-    val notes: String,
-    val retryFocus: String,
-    val attempt: Int
+    val id: String = "",
+    val company: String = "",
+    val title: String = "",
+    val location: String = "",
+    val link: String = "",
+    val status: String = "Interested",
+    val date: String = "",
+    val notes: String = "",
+    val retryFocus: String = "",
+    val attempt: Int = 1
 )
 
+/**
+ * Stores the job list in a small JSON file inside the app's private storage.
+ * Every read and write happens off the main thread.
+ */
 class JobsRepository(context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences(
-        "castle_job_records",
-        Context.MODE_PRIVATE
-    )
+    private val appContext: Context = context.applicationContext
+    private val dataFile: File = File(appContext.filesDir, "jobs.json")
+    private val tempFile: File = File(appContext.filesDir, "jobs.json.tmp")
 
-    fun load(): List<JobRecord> {
-        val raw = preferences.getString(KEY_RECORDS, "[]") ?: "[]"
-        val array = JSONArray(raw)
-        return buildList {
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                val id = item.optString("id")
-                if (id.isBlank()) continue
-                add(
-                    JobRecord(
-                        id = id,
-                        company = item.optString("company"),
-                        title = item.optString("title"),
-                        location = item.optString("location"),
-                        link = item.optString("link"),
-                        status = item.optString("status", "Interested"),
-                        date = item.optString("date"),
-                        notes = item.optString("notes"),
-                        retryFocus = item.optString("retryFocus"),
-                        attempt = item.optInt("attempt", 1).coerceAtLeast(1)
-                    )
-                )
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = true
+    }
+
+    private val listSerializer = ListSerializer(JobRecord.serializer())
+
+    suspend fun load(): Result<List<JobRecord>> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!dataFile.exists()) {
+                emptyList()
+            } else {
+                val text = dataFile.readText()
+                if (text.isBlank()) emptyList() else json.decodeFromString(listSerializer, text)
             }
         }
     }
 
-    fun save(records: List<JobRecord>) {
-        val array = JSONArray()
-        records.forEach { record ->
-            array.put(
-                JSONObject()
-                    .put("id", record.id)
-                    .put("company", record.company)
-                    .put("title", record.title)
-                    .put("location", record.location)
-                    .put("link", record.link)
-                    .put("status", record.status)
-                    .put("date", record.date)
-                    .put("notes", record.notes)
-                    .put("retryFocus", record.retryFocus)
-                    .put("attempt", record.attempt)
-            )
+    suspend fun save(jobs: List<JobRecord>): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = json.encodeToString(listSerializer, jobs)
+            tempFile.writeText(payload)
+            if (dataFile.exists()) {
+                dataFile.delete()
+            }
+            if (!tempFile.renameTo(dataFile)) {
+                dataFile.writeText(payload)
+                tempFile.delete()
+            }
         }
-        check(preferences.edit().putString(KEY_RECORDS, array.toString()).commit()) {
-            "Could not save your job records."
-        }
-    }
-
-    companion object {
-        private const val KEY_RECORDS = "records"
     }
 }

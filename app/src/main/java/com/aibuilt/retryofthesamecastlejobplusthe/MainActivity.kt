@@ -4,12 +4,15 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.aibuilt.retryofthesamecastlejobplusthe.data.JobsRepository
 import com.aibuilt.retryofthesamecastlejobplusthe.ui.DetailScreen
 import com.aibuilt.retryofthesamecastlejobplusthe.ui.EditorScreen
 import com.aibuilt.retryofthesamecastlejobplusthe.ui.HomeScreen
@@ -23,7 +26,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             CastleJobsTheme {
-                val jobsViewModel: JobsViewModel = viewModel()
+                val context = LocalContext.current
+                val repository = remember { JobsRepository(context.applicationContext) }
+                val jobsViewModel: JobsViewModel = viewModel(
+                    factory = JobsViewModel.factory(repository)
+                )
                 val navController = rememberNavController()
 
                 NavHost(navController = navController, startDestination = "home") {
